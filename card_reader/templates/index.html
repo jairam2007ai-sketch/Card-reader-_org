@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Aadhaar & PAN Card Reader</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --orange: #FF6B00;
+      --orange-dark: #CC5500;
+      --blue: #003580;
+      --green: #128807;
+      --red: #E24B4A;
+      --bg: #F4F2EE;
+      --surface: #ECEAE5;
+      --card: #FFFFFF;
+      --text: #1A1917;
+      --text2: #6B6966;
+      --text3: #9E9B98;
+      --border: rgba(0,0,0,0.11);
+      --border2: rgba(0,0,0,0.2);
+      --sora: 'Sora', sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #181716;
+        --surface: #222120;
+        --card: #2A2927;
+        --text: #EDE9E3;
+        --text2: #9E9B98;
+        --text3: #6B6966;
+        --border: rgba(255,255,255,0.09);
+        --border2: rgba(255,255,255,0.18);
+      }
+    }
+
+    body {
+      font-family: var(--sora);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 2.5rem 1rem 5rem;
+    }
+
+    .wrap { width: 100%; max-width: 660px; }
+
+    /* Header */
+    .header { display: flex; align-items: center; gap: 16px; margin-bottom: 2rem; }
+    .logo {
+      width: 52px; height: 52px; border-radius: 14px;
+      background: linear-gradient(135deg, #FF6B00, #CC4400);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 6px 20px rgba(255,107,0,0.35); flex-shrink: 0;
+    }
+    .logo svg { width: 26px; height: 26px; fill: white; }
+    .header h1 { font-size: 22px; font-weight: 700; }
+    .header p { font-size: 13px; color: var(--text2); margin-top: 3px; }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1rem;
+    }
+
+    /* API Key */
+    .field-label {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.7px; color: var(--text2); margin-bottom: 8px;
+    }
+    .input-row { display: flex; gap: 8px; }
+    .input-row input {
+      flex: 1; padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 0.5px solid var(--border2);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--mono); font-size: 13px;
+      outline: none; transition: border-color 0.2s;
+    }
+    .input-row input:focus { border-color: var(--orange); }
+    .btn-toggle {
+      padding: 10px 14px; border-radius: var(--radius-sm);
+      border: 0.5px solid var(--border2);
+      background: var(--surface); color: var(--text2);
+      font-family: var(--sora); font-size: 12px; cursor: pointer;
+    }
+    .api-note { font-size: 11px; color: var(--text3); margin-top: 7px; }
+
+    /* Upload */
+    .upload-zone {
+      border: 1.5px dashed var(--border2);
+      border-radius: var(--radius);
+      padding: 2.5rem 1.5rem;
+      text-align: center; cursor: pointer;
+      background: var(--surface);
+      transition: all 0.2s; position: relative;
+    }
+    .upload-zone:hover, .upload-zone.drag {
+      border-color: var(--orange);
+      background: rgba(255,107,0,0.04);
+    }
+    .upload-zone input {
+      position: absolute; inset: 0; opacity: 0;
+      cursor: pointer; width: 100%; height: 100%;
+    }
+    .upload-icon { width: 46px; height: 46px; margin: 0 auto 12px; color: var(--text3); }
+    .upload-zone h3 { font-size: 15px; font-weight: 500; color: var(--text2); }
+    .upload-zone span { font-size: 12px; color: var(--text3); display: block; margin-top: 5px; }
+    .btn-browse {
+      display: inline-block; margin-top: 14px;
+      padding: 9px 22px; border-radius: var(--radius-sm);
+      border: 0.5px solid var(--border2);
+      font-size: 13px; font-family: var(--sora);
+      color: var(--text); background: var(--card); cursor: pointer;
+    }
+
+    /* Preview */
+    .preview-wrap { margin-top: 1rem; display: none; }
+    .preview-wrap img {
+      width: 100%; max-height: 230px; object-fit: contain;
+      border-radius: var(--radius-sm); border: 0.5px solid var(--border);
+      background: var(--surface);
+    }
+    .preview-meta {
+      display: flex; justify-content: space-between;
+      align-items: center; margin-top: 8px;
+    }
+    .preview-meta span { font-size: 12px; color: var(--text2); font-family: var(--mono); }
+    .btn-rm { font-size: 12px; color: var(--red); background: none; border: none; cursor: pointer; font-family: var(--sora); }
+
+    /* Analyze btn */
+    .btn-analyze {
+      width: 100%; padding: 14px;
+      border-radius: var(--radius); background: var(--orange);
+      border: none; color: white;
+      font-size: 15px; font-weight: 600; font-family: var(--sora);
+      cursor: pointer; transition: opacity 0.2s, transform 0.1s;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      margin-top: 1rem;
+    }
+    .btn-analyze:hover:not(:disabled) { opacity: 0.88; }
+    .btn-analyze:active:not(:disabled) { transform: scale(0.99); }
+    .btn-analyze:disabled { opacity: 0.38; cursor: not-allowed; }
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2.5px solid rgba(255,255,255,0.3);
+      border-top-color: white; border-radius: 50%;
+      animation: spin 0.65s linear infinite; display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .tip { font-size: 12px; color: var(--text3); text-align: center; margin-top: 8px; }
+
+    /* Pipeline */
+    .pipeline { margin-top: 1rem; display: none; flex-direction: column; gap: 8px; }
+    .step {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 16px; border-radius: var(--radius-sm);
+      background: var(--surface); border: 0.5px solid var(--border);
+      transition: all 0.3s;
+    }
+    .step-circle {
+      width: 26px; height: 26px; border-radius: 50%;
+      border: 1.5px solid var(--border2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 600; flex-shrink: 0;
+      color: var(--text2); font-family: var(--mono); transition: all 0.3s;
+    }
+    .step-info { flex: 1; }
+    .step-title { font-size: 13px; color: var(--text2); font-weight: 500; }
+    .step-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+    .step-badge {
+      font-size: 11px; font-family: var(--mono);
+      padding: 3px 10px; border-radius: 20px;
+      background: var(--border); color: var(--text3);
+    }
+
+    .step.active .step-circle { border-color: var(--orange); color: var(--orange); }
+    .step.active .step-title { color: var(--text); }
+    .step.active .step-badge { background: rgba(255,107,0,0.12); color: var(--orange); }
+    .step.done .step-circle { background: var(--green); border-color: var(--green); color: white; font-size: 13px; }
+    .step.done .step-title { color: var(--text); }
+    .step.done .step-badge { background: rgba(18,136,7,0.12); color: var(--green); }
+    .step.error .step-circle { background: var(--red); border-color: var(--red); color: white; }
+    .step.error .step-title { color: var(--red); }
+    .step.error .step-badge { background: rgba(226,75,74,0.12); color: var(--red); }
+
+    /* Error */
+    .error-box {
+      display: none; margin-top: 1rem;
+      background: rgba(252,235,235,0.7);
+      border: 0.5px solid rgba(226,75,74,0.3);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      align-items: flex-start; gap: 12px;
+    }
+    .err-icon {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: var(--red); display: flex;
+      align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .err-icon span { color: white; font-size: 13px; font-weight: 700; }
+    .error-box p { font-size: 13px; color: #A32D2D; line-height: 1.6; }
+
+    /* Result */
+    .result-card {
+      display: none; margin-top: 1rem;
+      background: var(--card);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .result-head {
+      padding: 14px 18px; background: var(--surface);
+      border-bottom: 0.5px solid var(--border);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .result-head h3 { font-size: 15px; font-weight: 600; flex: 1; }
+    .badge {
+      font-size: 11px; font-weight: 600;
+      padding: 4px 12px; border-radius: 20px;
+    }
+    .badge-a { background: rgba(0,53,128,0.1); color: var(--blue); }
+    .badge-p { background: rgba(255,107,0,0.12); color: var(--orange-dark); }
+
+    .result-body { padding: 0.5rem 1.5rem 1.25rem; }
+    .field {
+      display: flex; align-items: flex-start;
+      padding: 11px 0; border-bottom: 0.5px solid var(--border);
+      gap: 16px;
+    }
+    .field:last-child { border-bottom: none; }
+    .flabel {
+      font-size: 12px; color: var(--text2);
+      width: 130px; flex-shrink: 0; margin-top: 2px;
+    }
+    .fvalue {
+      font-size: 14px; font-weight: 500;
+      color: var(--text); flex: 1; line-height: 1.5;
+    }
+    .fvalue.mono { font-family: var(--mono); font-size: 13px; letter-spacing: 0.5px; }
+    .fvalue.accent { color: var(--orange); }
+    .fvalue.na { color: var(--text3); font-weight: 400; font-style: italic; }
+
+    /* JSON */
+    .json-wrap { border-top: 0.5px solid var(--border); }
+    .json-wrap summary {
+      padding: 11px 18px; font-size: 12px; color: var(--text2);
+      cursor: pointer; background: var(--surface); user-select: none; list-style: none;
+    }
+    .json-wrap summary::-webkit-details-marker { display: none; }
+    .json-wrap pre {
+      padding: 14px 18px; font-family: var(--mono);
+      font-size: 11.5px; color: var(--text2);
+      overflow-x: auto; line-height: 1.8; background: var(--card);
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center; margin-top: 2.5rem;
+      font-size: 12px; color: var(--text3);
+    }
+    .footer span { color: var(--orange); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">
+      <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-9 3h2v2h-2V7zm0 4h2v6h-2v-6zm-4-4h2v8H7V7zm10 8h-2V9h2v6z"/></svg>
+    </div>
+    <div>
+      <h1>Aadhaar & PAN Reader</h1>
+      <p>AI-powered Indian identity card scanner · Powered by Claude Vision</p>
+    </div>
+  </div>
+
+  <!-- API Key -->
+  <div class="card">
+    <div class="field-label">Anthropic API Key</div>
+    <div class="input-row">
+      <input type="password" id="apiKey" placeholder="sk-ant-api03-..." />
+      <button class="btn-toggle" onclick="toggleKey()">Show</button>
+    </div>
+    <p class="api-note">🔒 Your key is sent only to api.anthropic.com via our Python backend — never stored</p>
+  </div>
+
+  <!-- Upload -->
+  <div class="upload-zone" id="dropZone">
+    <input type="file" id="fileInput" accept="image/*" />
+    <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <rect x="3" y="3" width="18" height="14" rx="2"/>
+      <path d="M8 21h8M12 17v4M3 13l4-4 4 4 4-5 4 5"/>
+    </svg>
+    <h3>Drop your Aadhaar or PAN card image here</h3>
+    <span>JPG · PNG · WEBP · Max 10MB</span>
+    <div class="btn-browse" onclick="document.getElementById('fileInput').click()">Browse file</div>
+  </div>
+
+  <!-- Preview -->
+  <div class="preview-wrap" id="previewWrap">
+    <img id="previewImg" src="" alt="Preview"/>
+    <div class="preview-meta">
+      <span id="fileName">—</span>
+      <button class="btn-rm" onclick="clearFile()">✕ Remove</button>
+    </div>
+  </div>
+
+  <!-- Analyze -->
+  <button class="btn-analyze" id="analyzeBtn" onclick="analyze()" disabled>
+    <div class="spinner" id="spinner"></div>
+    <span id="btnTxt">Analyze Card</span>
+  </button>
+  <p class="tip">Image is processed server-side by Python · Never stored on disk</p>
+
+  <!-- Pipeline -->
+  <div class="pipeline" id="pipeline">
+    <div class="step" id="s1">
+      <div class="step-circle">1</div>
+      <div class="step-info">
+        <div class="step-title">Validate document type</div>
+        <div class="step-sub">Check if image is Aadhaar or PAN card</div>
+      </div>
+      <div class="step-badge">waiting</div>
+    </div>
+    <div class="step" id="s2">
+      <div class="step-circle">2</div>
+      <div class="step-info">
+        <div class="step-title">Submit image to Claude Vision</div>
+        <div class="step-sub">claude-sonnet-4-20250514 reads the card</div>
+      </div>
+      <div class="step-badge">waiting</div>
+    </div>
+    <div class="step" id="s3">
+      <div class="step-circle">3</div>
+      <div class="step-info">
+        <div class="step-title">Extract & calculate data</div>
+        <div class="step-sub">Python parses JSON and computes age</div>
+      </div>
+      <div class="step-badge">waiting</div>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-box" id="errorBox">
+    <div class="err-icon"><span>!</span></div>
+    <p id="errorMsg"></p>
+  </div>
+
+  <!-- Result -->
+  <div class="result-card" id="resultCard">
+    <div class="result-head">
+      <h3 id="resultTitle">Card Details</h3>
+      <span class="badge" id="cardBadge">—</span>
+    </div>
+    <div class="result-body" id="resultBody"></div>
+    <details class="json-wrap">
+      <summary>▸ View raw JSON from Claude</summary>
+      <pre id="rawPre"></pre>
+    </details>
+  </div>
+
+  <div class="footer">Built with <span>Flask + Python</span> backend · <span>Claude Sonnet 4</span> Vision API</div>
+</div>
+
+<script>
+  let selectedFile = null;
+
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+
+  fileInput.addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault(); dropZone.classList.remove('drag');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) loadFile(f);
+  });
+
+  function loadFile(file) {
+    if (file.size > 10 * 1024 * 1024) { alert('File too large. Max 10MB.'); return; }
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      document.getElementById('previewImg').src = ev.target.result;
+      document.getElementById('fileName').textContent = file.name + ' (' + Math.round(file.size/1024) + ' KB)';
+      document.getElementById('previewWrap').style.display = 'block';
+      document.getElementById('analyzeBtn').disabled = false;
+      resetState();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function clearFile() {
+    selectedFile = null;
+    fileInput.value = '';
+    document.getElementById('previewWrap').style.display = 'none';
+    document.getElementById('analyzeBtn').disabled = true;
+    resetState();
+  }
+
+  function toggleKey() {
+    const inp = document.getElementById('apiKey');
+    const btn = inp.nextElementSibling;
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+    btn.textContent = inp.type === 'password' ? 'Show' : 'Hide';
+  }
+
+  function resetState() {
+    document.getElementById('pipeline').style.display = 'none';
+    document.getElementById('errorBox').style.display = 'none';
+    document.getElementById('resultCard').style.display = 'none';
+    ['s1','s2','s3'].forEach(id => setStep(id, '', 'waiting'));
+  }
+
+  function setStep(id, cls, badge) {
+    const el = document.getElementById(id);
+    el.className = 'step' + (cls ? ' ' + cls : '');
+    el.querySelector('.step-badge').textContent = badge;
+  }
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  async function analyze() {
+    const apiKey = document.getElementById('apiKey').value.trim();
+    if (!apiKey) { alert('Please enter your Anthropic API key.'); return; }
+    if (!selectedFile) return;
+
+    resetState();
+    document.getElementById('analyzeBtn').disabled = true;
+    document.getElementById('spinner').style.display = 'block';
+    document.getElementById('btnTxt').textContent = 'Analyzing...';
+    document.getElementById('pipeline').style.display = 'flex';
+
+    setStep('s1', 'active', 'running...');
+    setStep('s2', '', 'waiting');
+    setStep('s3', '', 'waiting');
+
+    try {
+      const formData = new FormData();
+      formData.append('api_key', apiKey);
+      formData.append('image', selectedFile);
+
+      const response = await fetch('/analyze', { method: 'POST', body: formData });
+      const result = await response.json();
+
+      if (!response.ok || result.error) {
+        setStep('s1', 'error', 'failed');
+        showError(result.error || 'Something went wrong.');
+        return;
+      }
+
+      const d = result.data;
+
+      if (!d.valid) {
+        setStep('s1', 'error', 'rejected');
+        showError(d.reason || 'Not a valid Aadhaar or PAN card.');
+        return;
+      }
+
+      setStep('s1', 'done', '✓ valid');
+      setStep('s2', 'active', 'processing...');
+      await sleep(350);
+      setStep('s2', 'done', '✓ done');
+      setStep('s3', 'active', 'parsing...');
+      await sleep(300);
+      setStep('s3', 'done', '✓ done');
+
+      renderResult(d, result.raw);
+
+    } catch (err) {
+      setStep('s1', 'error', 'error');
+      showError('Network error: ' + err.message);
+    } finally {
+      document.getElementById('analyzeBtn').disabled = false;
+      document.getElementById('spinner').style.display = 'none';
+      document.getElementById('btnTxt').textContent = 'Analyze Card';
+    }
+  }
+
+  function renderResult(d, raw) {
+    const isA = d.card_type === 'AADHAAR';
+    document.getElementById('resultTitle').textContent = isA ? 'Aadhaar Card Details' : 'PAN Card Details';
+    const badge = document.getElementById('cardBadge');
+    badge.textContent = isA ? 'Aadhaar Card' : 'PAN Card';
+    badge.className = 'badge ' + (isA ? 'badge-a' : 'badge-p');
+
+    const fields = [
+      { label: 'Name',         value: d.name,           cls: '' },
+      { label: 'Father Name',  value: d.father_name,    cls: '' },
+      { label: 'Date of Birth',value: d.dob,            cls: 'mono' },
+      { label: 'Age',          value: d.age,            cls: 'accent' },
+      { label: 'Gender',       value: d.gender,         cls: '' },
+      isA
+        ? { label: 'Aadhaar No.', value: d.aadhaar_number, cls: 'mono' }
+        : { label: 'PAN No.',     value: d.pan_number,     cls: 'mono' },
+      d.address ? { label: 'Address', value: d.address, cls: '' } : null
+    ].filter(Boolean);
+
+    document.getElementById('resultBody').innerHTML = fields.map(f => {
+      const v = f.value && String(f.value).trim() !== '' && f.value !== 'null' ? String(f.value) : null;
+      return `<div class="field">
+        <span class="flabel">${f.label}</span>
+        <span class="fvalue ${v ? f.cls : 'na'}">${v || 'Not available'}</span>
+      </div>`;
+    }).join('');
+
+    try { document.getElementById('rawPre').textContent = JSON.stringify(JSON.parse(raw), null, 2); }
+    catch { document.getElementById('rawPre').textContent = raw; }
+
+    document.getElementById('resultCard').style.display = 'block';
+  }
+
+  function showError(msg) {
+    const box = document.getElementById('errorBox');
+    document.getElementById('errorMsg').textContent = msg;
+    box.style.display = 'flex';
+  }
+</script>
+</body>
+</html>
